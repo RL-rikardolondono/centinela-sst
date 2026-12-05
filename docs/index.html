@@ -21,10 +21,10 @@
   color-scheme:light;
   /* Paleta SkyNet Genesis (solo modo claro) */
   --bg:#F4F8FB; --surface:#FFFFFF; --surface-2:#E8F1FA; --ink:#1C2B39; --muted:#5D6B78; --line:#DCE5EE;
-  --navy:#0B4F8A; --navy-ink:#FFFFFF; --navy-2:#1867B0; --amber:#E0A21A; --amber-ink:#1A1405; --amber-soft:#FBF1D6;
-  --acc:#14A38B; --acc-2:#0E8571; --acc-soft:#E3F6F2; --wa:#1F8A4C;
-  --ok:#0E8571; --ok-bg:#E3F6F2; --warn:#8A6400; --warn-bg:#FBF1D6; --bad:#B93A27; --bad-bg:#F8E1DC;
-  --info:#0B4F8A; --info-bg:#E8F1FA; --focus:#1867B0; --shadow:0 12px 32px rgba(11,79,138,.14);
+  --navy:#0B508B; --navy-ink:#FFFFFF; --navy-2:#1866B0; --amber:#E0A21A; --amber-ink:#1A1405; --amber-soft:#FBF1D6;
+  --acc:#1866B0; --acc-2:#13599C; --acc-soft:#E8F1FA; --wa:#1F8A4C;
+  --ok:#13599C; --ok-bg:#E8F1FA; --warn:#8A6400; --warn-bg:#FBF1D6; --bad:#B93A27; --bad-bg:#F8E1DC;
+  --info:#0B508B; --info-bg:#E8F1FA; --focus:#1866B0; --shadow:0 12px 32px rgba(11,79,138,.14);
   --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
   --f-body:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
@@ -156,7 +156,7 @@ details.ayuda p{margin:8px 0 0;color:var(--ink);font-size:13.5px;line-height:1.5
 .form .sec:first-child,.form input[type=hidden]+.sec{margin-top:0}
 .form .sec i{font-style:normal;background:var(--sc);color:#fff;border-radius:50%;min-width:24px;height:24px;display:inline-grid;place-items:center;font-size:13px;font-family:var(--f-body);font-weight:700}
 .form .sec small{font-family:var(--f-body);font-size:12px;font-weight:500;color:var(--muted);margin-left:auto;text-align:right}
-.sec.c1{--sc:#0B4F8A;--sc-bg:#E8F1FA}.sec.c2{--sc:#0E8571;--sc-bg:#E3F6F2}.sec.c3{--sc:#8A6400;--sc-bg:#FBF1D6}.sec.c4{--sc:#B93A27;--sc-bg:#F8E1DC}.sec.c5{--sc:#5B3FA0;--sc-bg:#EEE8FA}.sec.c6{--sc:#1F6F8B;--sc-bg:#E2F2F7}
+.sec.c1{--sc:#0B508B;--sc-bg:#E8F1FA}.sec.c2{--sc:#13599C;--sc-bg:#E8F1FA}.sec.c3{--sc:#8A6400;--sc-bg:#FBF1D6}.sec.c4{--sc:#B93A27;--sc-bg:#F8E1DC}.sec.c5{--sc:#5B3FA0;--sc-bg:#EEE8FA}.sec.c6{--sc:#1F6F8B;--sc-bg:#E2F2F7}
 .form label .req{color:var(--bad);font-weight:700;justify-self:start}
 @media (max-width:600px){.form .sec{flex-wrap:wrap;font-size:17px}.form .sec small{flex-basis:100%;margin-left:34px;text-align:left}}
 .form label:has(> .req){display:grid;grid-template-columns:auto 1fr;column-gap:2px;align-items:end}
@@ -218,11 +218,11 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0}
 
 /* informe */
 .paper{background:#FFFFFF;color:#1C2B39;border:1px solid var(--line);border-radius:6px;padding:28px 32px;font-size:13.5px;line-height:1.6;max-width:780px;margin:0 auto}
-.paper .lh{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:2px solid #0B4F8A;padding-bottom:10px;margin-bottom:16px}
+.paper .lh{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:2px solid #0B508B;padding-bottom:10px;margin-bottom:16px}
 .paper .lh img{max-height:56px;max-width:150px;object-fit:contain}
-.paper .lh b{display:block;font-family:var(--f-display);font-size:19px;color:#0B4F8A}
+.paper .lh b{display:block;font-family:var(--f-display);font-size:19px;color:#0B508B}
 .paper .lh span{font-size:12px;color:#5D6B78}
-.paper h4{color:#0B4F8A;margin:14px 0 4px;font-size:16px}
+.paper h4{color:#0B508B;margin:14px 0 4px;font-size:16px}
 .paper p{margin:0 0 8px}
 .paper table{font-size:12.5px;margin:4px 0 10px}
 .paper th,.paper td{border-bottom:1px solid #DCE5EE;padding:4px 6px;text-align:left}
@@ -277,9 +277,9 @@ body:has(.barra-demo) main{padding-bottom:120px}
 .fab:hover{filter:brightness(1.08)}
 .fab i{font-style:normal;background:#fff;color:#1F8A4C;border-radius:99px;padding:0 7px;font-size:12px}
 @media (max-width:560px){.fab span{display:none}.fab{padding:13px}}
-.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(18px + env(safe-area-inset-top,0px));background:#0B4F8A;color:#fff;padding:16px 24px;border-radius:12px;font-weight:700;font-size:17px;line-height:1.4;box-shadow:0 10px 30px rgba(11,79,138,.35);z-index:300;max-width:min(640px,calc(100vw - 32px));text-align:center}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(18px + env(safe-area-inset-top,0px));background:#0B508B;color:#fff;padding:16px 24px;border-radius:12px;font-weight:700;font-size:17px;line-height:1.4;box-shadow:0 10px 30px rgba(11,79,138,.35);z-index:300;max-width:min(640px,calc(100vw - 32px));text-align:center}
 [hidden]{display:none!important}
-input[type=checkbox],input[type=radio]{accent-color:#0B4F8A;background:#fff;color-scheme:light;width:18px;height:18px}
+input[type=checkbox],input[type=radio]{accent-color:#0B508B;background:#fff;color-scheme:light;width:18px;height:18px}
 input.field,select.field,textarea.field,input[type=date],input[type=time],input[type=datetime-local],input[type=month]{background:#fff;color:#1C2B39;color-scheme:light}
 label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:500}label.chk input{margin-top:3px;flex:none}
 .campana{position:relative;background:none;border:0;cursor:pointer;font-size:20px;padding:4px 6px;color:inherit}.campana .ct{position:absolute;top:-2px;right:-4px;background:var(--bad,#C0392B);color:#fff;border-radius:999px;font-size:11px;min-width:18px;padding:1px 5px;font-weight:700}
@@ -785,7 +785,7 @@ function pantalla(){
 }
 const SG_MARCA = `<a class="sgm" href="https://skynetgenesis.com" target="_blank" rel="noopener"><svg viewBox="0 0 200 200" aria-hidden="true"><rect x="4" y="4" width="192" height="192" rx="46" fill="#1E3A4C"/><g stroke="#FFFFFF" stroke-linecap="round"><polygon points="100,42 150.2,71 150.2,129 100,158 49.8,129 49.8,71" fill="none" stroke-opacity=".35" stroke-width="4"/><path d="M100 100L100 42M100 100L150.2 71M100 100L150.2 129M100 100L100 158M100 100L49.8 129M100 100L49.8 71" stroke-width="6"/></g><g fill="#FFFFFF"><circle cx="150.2" cy="71" r="10"/><circle cx="150.2" cy="129" r="10"/><circle cx="100" cy="158" r="10"/><circle cx="49.8" cy="129" r="10"/><circle cx="49.8" cy="71" r="10"/></g><circle cx="100" cy="42" r="13" fill="#E0A21A"/><circle cx="100" cy="100" r="20" fill="#E0A21A"/></svg><span>Una aplicación de <b>SKYNET</b> <b class="g">GENESIS</b></span></a>`;
 function modoBanner(){ return UI.demo ? '<div class="modo">Demostración con datos ficticios: lo que registre queda solo en este navegador y se borra al salir.' + selectorPerfilDemo() + ' <button class="lnkbtn" type="button" data-act="salirDemo">Salir de la demostración</button></div>' : MODO === 'mem' ? '<div class="modo">Modo de prueba sin base de datos: lo que registre se pierde al recargar.</div>' : ''; }
-const TORRE = '<svg class="tower" viewBox="0 0 26 30" aria-hidden="true"><path d="M13 1l5 5h-3v4h4l-2 18H9L7 10h4V6H8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="15" r="2.3" fill="#14A38B"/></svg>';
+const TORRE = '<svg class="tower" viewBox="0 0 26 30" aria-hidden="true"><path d="M13 1l5 5h-3v4h4l-2 18H9L7 10h4V6H8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="15" r="2.3" fill="#1866B0"/></svg>';
 function marco(contenido, plataforma){
   const u = yo(); const e = plataforma ? null : emp();
   let nav = '';
@@ -794,8 +794,8 @@ function marco(contenido, plataforma){
     const btn = k => `<button type="button" data-nav="${k}" ${UI.vista === k ? 'aria-current="page"' : ''}>${VISTAS[k]}${k === 'tareas' && venc ? `<span class="ct">${venc}</span>` : ''}</button>`;
     const gs = GRUPOS.map(([n, ks]) => [n, ks.filter(k => mine.includes(k))]).filter(([, ks]) => ks.length);
     const g = gs.find(([, ks]) => ks.includes(UI.vista)) || gs[0];
-    const COLG = { 'Resumen':'#0B4F8A', 'Personas':'#1867B0', 'Salud':'#14A38B', 'Riesgos':'#C2410C', 'Operación':'#B45309', 'Gestión':'#0E8571', 'Participación':'#6D28D9', 'Documentos y normas':'#475569', 'Empresa':'#0B4F8A', 'Market':'#1F8A4C' };
-    nav = `<aside class="lat" id="lat" aria-label="Secciones"><div class="lat-cab"><b>Menú</b><button class="lat-x" type="button" data-act="menuCerrar" aria-label="Cerrar el menú">✕</button></div>${gs.map(([n, ks]) => `<div class="lg${g[0] === n ? ' on' : ''}" style="--gc:${COLG[n] || '#0B4F8A'}"><div class="lgt"><span class="lgi" aria-hidden="true">${ICO_GRUPO[n] || '•'}</span>${n}</div>${ks.map(btn).join('')}</div>`).join('')}</aside><div class="lat-fondo" data-act="menuCerrar"></div>`;
+    const COLG = { 'Resumen':'#0B508B', 'Personas':'#1866B0', 'Salud':'#1866B0', 'Riesgos':'#C2410C', 'Operación':'#B45309', 'Gestión':'#13599C', 'Participación':'#6D28D9', 'Documentos y normas':'#475569', 'Empresa':'#0B508B', 'Market':'#1F8A4C' };
+    nav = `<aside class="lat" id="lat" aria-label="Secciones"><div class="lat-cab"><b>Menú</b><button class="lat-x" type="button" data-act="menuCerrar" aria-label="Cerrar el menú">✕</button></div>${gs.map(([n, ks]) => `<div class="lg${g[0] === n ? ' on' : ''}" style="--gc:${COLG[n] || '#0B508B'}"><div class="lgt"><span class="lgi" aria-hidden="true">${ICO_GRUPO[n] || '•'}</span>${n}</div>${ks.map(btn).join('')}</div>`).join('')}</aside><div class="lat-fondo" data-act="menuCerrar"></div>`;
   }
   return `${modoBanner()}${e ? avisoPagoHTML(e) : ''}<header class="top"><div class="top-in">
     ${nav ? '<button class="hamb" type="button" data-act="menuAbrir" aria-label="Abrir el menú">☰</button>' : ''}<div class="brand">${TORRE}<b>Centinela-IA SST</b></div>
@@ -4207,7 +4207,7 @@ function portalExtrasF4(t){
   const lec = lista('lecciones').filter(l => l.publicada).sort((a, b) => b.fecha.localeCompare(a.fecha));
   const caps = lista('capacitaciones').filter(c => (c.asistentes || []).includes(t.id)).sort((a, b) => b.fecha.localeCompare(a.fecha));
   return `${els.map(el => { const yaPost = lista('postulaciones').some(p => p.eleccion === el.id && p.trabajador === t.id); const yaVoto = lista('votos').some(v => v.eleccion === el.id && v.trabajador === t.id);
-    return `<div class="box" style="margin-top:16px;box-shadow:inset 4px 0 0 var(--teal, #14A38B)"><h3>Elección del ${esc(ORGANOS[el.organo])}</h3>${el.estado === 'inscripcion' ? `<p style="margin:6px 0 10px">Inscripciones abiertas hasta el ${fmt(el.inscripcionHasta)}. La votación será del ${fmt(el.votacionDesde)} al ${fmt(el.votacionHasta)}.</p>${yaPost ? '<p class="small" style="margin:0">Ya envió su postulación.</p>' : '<button class="btn pri" type="button" data-act="portalPostular" data-v="' + el.id + '">Postularme</button>'}` : `<p style="margin:6px 0 10px">La votación está abierta hasta el ${fmt(el.votacionHasta)}.</p>${yaVoto ? pill('Usted ya votó. Gracias.', 'p-ok') : '<button class="btn pri" type="button" data-act="portalVotar" data-v="' + el.id + '">Votar ahora</button>'}`}</div>`; }).join('')}
+    return `<div class="box" style="margin-top:16px;box-shadow:inset 4px 0 0 var(--teal, #1866B0)"><h3>Elección del ${esc(ORGANOS[el.organo])}</h3>${el.estado === 'inscripcion' ? `<p style="margin:6px 0 10px">Inscripciones abiertas hasta el ${fmt(el.inscripcionHasta)}. La votación será del ${fmt(el.votacionDesde)} al ${fmt(el.votacionHasta)}.</p>${yaPost ? '<p class="small" style="margin:0">Ya envió su postulación.</p>' : '<button class="btn pri" type="button" data-act="portalPostular" data-v="' + el.id + '">Postularme</button>'}` : `<p style="margin:6px 0 10px">La votación está abierta hasta el ${fmt(el.votacionHasta)}.</p>${yaVoto ? pill('Usted ya votó. Gracias.', 'p-ok') : '<button class="btn pri" type="button" data-act="portalVotar" data-v="' + el.id + '">Votar ahora</button>'}`}</div>`; }).join('')}
   <div class="grid g2" style="margin-top:16px">
     <div class="box"><h3>Encuesta sociodemográfica</h3><p class="small" style="margin:4px 0 8px">${so && so.fecha && addM(so.fecha, 12) >= HOY ? 'La respondió el ' + fmt(so.fecha) + '. Puede actualizarla.' : 'Pendiente. Toma 3 minutos.'}</p><button class="btn ${so && so.fecha && addM(so.fecha, 12) >= HOY ? '' : 'pri'}" type="button" data-act="portalSocio">${so ? 'Actualizar' : 'Responder'}</button></div>
     <div class="box"><h3>¿Cambió algo en su trabajo?</h3><p class="small" style="margin:4px 0 8px">Reporte equipos, tareas, turnos o productos nuevos que puedan afectar su seguridad.</p><button class="btn" type="button" data-act="portalCambio">Reportar un cambio</button></div>
@@ -5997,7 +5997,7 @@ function graficasAnio(y){
   const at = k => lista('accidentes').filter(a => a.tipo !== 'Incidente' && String(a.fecha).startsWith(k)).length;
   const inc = k => lista('accidentes').filter(a => a.tipo === 'Incidente' && String(a.fecha).startsWith(k)).length;
   const cap = k => lista('capacitaciones').filter(c => String(c.fecha).startsWith(k)).length;
-  const C1 = '#0B4F8A', C2 = '#9DB8D3', C3 = '#14A38B';
+  const C1 = '#0B508B', C2 = '#9DB8D3', C3 = '#1866B0';
   return `<div class="grid g2" style="margin:14px 0">${svgBarras('Accidentes de trabajo por mes', [{ n:String(y), v:serieMes(y, at), c:C1 }, { n:String(y - 1), v:serieMes(y - 1, at), c:C2 }])}${svgBarras('Días de ausentismo por causa médica', [{ n:String(y), v:serieMes(y, diasAusMes), c:C1 }, { n:String(y - 1), v:serieMes(y - 1, diasAusMes), c:C2 }], 'días')}
   ${svgBarras('Incidentes reportados (cultura de reporte)', [{ n:String(y), v:serieMes(y, inc), c:C3 }, { n:String(y - 1), v:serieMes(y - 1, inc), c:C2 }])}${svgBarras('Capacitaciones realizadas', [{ n:String(y), v:serieMes(y, cap), c:C3 }, { n:String(y - 1), v:serieMes(y - 1, cap), c:C2 }])}</div>`;
 }
