@@ -526,7 +526,7 @@ async function contarTrabajadores(cid){
   if (r.rows[0]) DOCS.set('empresas/' + cid, { data:r.rows[0].datos, ts:tic() });
 }
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
-const PIE = '<p style="font-size:12px;color:#5D6B78">Centinela-IA SST · Una aplicación de SkyNet Genesis · contacto@skynetgenesis.com · WhatsApp 304 437 5758</p>';
+const PIE = '<p style="font-size:12px;color:#5D6B78">Centinela-IA SST · Una aplicación de SkyNet Genesis · soporte@skynetgenesis.com · WhatsApp 304 437 5758</p>';
 async function correo(para, asunto, cuerpo){
   if (!BREVO_KEY || !CORREO_REMITENTE || !para) return false;
   const html = `<div style="font-family:Arial,sans-serif;color:#1C2B39;max-width:620px"><div style="background:#0B508B;color:#fff;padding:14px 18px;border-radius:8px 8px 0 0"><b style="font-size:18px">Centinela-IA SST</b></div><div style="border:1px solid #DCE5EE;border-top:0;padding:16px 18px;border-radius:0 0 8px 8px">${cuerpo}${PIE}</div></div>`;
@@ -615,7 +615,7 @@ async function correoDiario(){
     const venc = p.filter(x => dias(x[0], hoy) < 0).length;
     const html = `<div style="font-family:Arial,sans-serif;color:#1C2B39;max-width:620px"><div style="background:#0B508B;color:#fff;padding:14px 18px;border-radius:8px 8px 0 0"><b style="font-size:18px">Centinela-IA SST</b><br><span style="font-size:13px">${e.razon}</span></div>
       <div style="border:1px solid #DCE5EE;border-top:0;padding:16px 18px;border-radius:0 0 8px 8px"><p>Tiene <b>${venc}</b> pendientes vencidos y <b>${p.length - venc}</b> que vencen en los próximos 7 días:</p><ul>${p.slice(0, 40).map(([f, t]) => `<li style="margin:4px 0"><b style="color:${dias(f, hoy) < 0 ? '#B93A27' : '#946A00'}">${f}</b> · ${t.replace(/</g, '&lt;')}</li>`).join('')}</ul>
-      <p><a href="${URL_APP}" style="background:#0B508B;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Abrir Centinela-IA SST</a></p><p style="font-size:12px;color:#5D6B78">Centinela-IA SST · Una aplicación de SkyNet Genesis · contacto@skynetgenesis.com · WhatsApp 304 437 5758</p></div></div>`;
+      <p><a href="${URL_APP}" style="background:#0B508B;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Abrir Centinela-IA SST</a></p><p style="font-size:12px;color:#5D6B78">Centinela-IA SST · Una aplicación de SkyNet Genesis · soporte@skynetgenesis.com · WhatsApp 304 437 5758</p></div></div>`;
     let enviado = false;
     if (BREVO_KEY && CORREO_REMITENTE){
       try { const r = await fetch('https://api.brevo.com/v3/smtp/email', { method:'POST', headers:{ 'api-key':BREVO_KEY, 'Content-Type':'application/json', accept:'application/json' }, body:JSON.stringify({ sender:{ name:'Centinela-IA SST', email:CORREO_REMITENTE }, to:[{ email:e.correo, name:e.razon }], subject:`Centinela-IA SST: ${venc} vencidos y ${p.length - venc} por vencer`, htmlContent:html }) }); enviado = r.ok; } catch(err){ enviado = false; }
@@ -902,7 +902,7 @@ const server = http.createServer(async (req, res) => {
       const b = await leerCuerpo(req); const ro = 'e/' + s.empresa + '/ordenes/' + String(b.orden || '').replace(/[^A-Za-z0-9_-]/g, ''); const o = doc(ro); if (!o) return enviar(res, 404, { code:'not_found', message:'La orden no existe.' });
       if (frenar('oi:' + s.empresa, 40, 60)) return enviar(res, 429, { code:'rate_limited', message:'Demasiados envíos. Espere una hora.' }); fallo('oi:' + s.empresa);
       const e = doc('empresas/' + s.empresa); const t = doc('e/' + s.empresa + '/trabajadores/' + o.trabajador) || {}; const cg = doc('e/' + s.empresa + '/cargos/' + t.cargo) || {};
-      const ips = { correo:'contacto@skynetgenesis.com', nombre:'IPS aliada de SkyNet Genesis', ...(doc('plataforma/config')?.ips || {}) };
+      const ips = { correo:'soporte@skynetgenesis.com', nombre:'IPS aliada de SkyNet Genesis', ...(doc('plataforma/config')?.ips || {}) };
       const fila = (k, v) => `<tr><td style="padding:4px 8px;color:#5D6B78">${k}</td><td style="padding:4px 8px"><b>${esc(String(v || '—'))}</b></td></tr>`;
       const ok = await correoA(ips.correo, 'Orden de exámenes ocupacionales: ' + (t.nombres || '') + ' ' + (t.apellidos || '') + ' (' + (e?.razon || '') + ')', `<p>Cordial saludo. ${esc(e?.razon || '')} solicita la siguiente evaluación médica ocupacional:</p><table>${fila('Trabajador', (t.nombres || '') + ' ' + (t.apellidos || ''))}${fila('Documento', (t.tipoDoc || '') + ' ' + (t.documento || ''))}${fila('Cargo', cg.nombre)}${fila('Tipo de evaluación', o.tipo)}${fila('Exámenes', (o.examenes || []).join(', '))}${fila('Funciones', cg.funciones)}${fila('Peligros', (cg.peligros || []).join(', '))}${fila('Tarea de alto riesgo', cg.altoRiesgo || 'No aplica')}${fila('EPP', cg.epp)}${fila('Observaciones', o.obs)}${fila('Contacto', [e?.responsable, e?.correo, e?.telefono].filter(Boolean).join(' · '))}</table><p>Por favor, envíe el certificado de aptitud a la empresa. Resolución 1843 de 2025.</p>`);
       if (ok) await poner(ro, { ...o, estado:o.estado === 'realizada' ? o.estado : 'enviada', enviada:{ en:new Date().toISOString(), por:s.nombre, medio:'Correo a ' + ips.correo } });
@@ -911,7 +911,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/respaldo' && req.method === 'GET'){ // (20 oct 2026, decisión de Ricardo) respaldo COMPLETO de todas las empresas para el Superadministrador, para recuperar datos si una empresa los pierde; incluye las contraseñas cifradas (no se pueden leer)
       if (s.t !== 'u' || s.rol !== 'super') return enviar(res, 403, { code:'forbidden' });
       const out = {}; DOCS.forEach((v, ruta) => { out[ruta] = v.data; }); // incluye la contraseña CIFRADA (sal y hash): al restaurar, cada usuario entra con su misma contraseña; nadie puede leerla
-      res.writeHead(200, { 'Content-Type':'application/json; charset=utf-8', 'Content-Disposition':'attachment; filename="respaldo-centinela-ia-' + HOY() + '.json"' }); return res.end(JSON.stringify({ app:'Centinela-IA SST', fecha:new Date().toISOString(), nota:'Respaldo completo de todas las empresas (incluye datos clínicos, confidenciales y las contraseñas cifradas: guárdelo con seguridad). contacto@skynetgenesis.com · WhatsApp 304 437 5758', docs:out }));
+      res.writeHead(200, { 'Content-Type':'application/json; charset=utf-8', 'Content-Disposition':'attachment; filename="respaldo-centinela-ia-' + HOY() + '.json"' }); return res.end(JSON.stringify({ app:'Centinela-IA SST', fecha:new Date().toISOString(), nota:'Respaldo completo de todas las empresas (incluye datos clínicos, confidenciales y las contraseñas cifradas: guárdelo con seguridad). soporte@skynetgenesis.com · WhatsApp 304 437 5758', docs:out }));
     }
     if (p === '/api/firmar' && req.method === 'POST'){ // firma de informes con la contraseña del usuario
       if (s.t !== 'u' || s.cerrada || !['admin','medico','psicologo','super'].includes(s.rol)) return enviar(res, 403, { code:'forbidden', message:'No tiene permiso para firmar.' });

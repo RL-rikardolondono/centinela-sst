@@ -536,7 +536,7 @@ const ICO_GRUPO = { 'Resumen':'📊', 'Personas':'👷', 'Salud':'🩺', 'Riesgo
 const GRUPOS = [['Resumen',['inicio','implementacion','gerencia','calendario']],['Personas',['trabajadores','profesiograma','capacitaciones','cursos','practicas','contratistas']],['Salud',['evaluaciones','ordenes','paraclinicos','tamizajes','vigilancia','restricciones','psicosocial','autoreportes','ausentismo']],['Riesgos',['peligros','sustancias','mediciones','inspecciones','eppinv','listas','caminatas','reportes','accidentes','lecciones']],['Operación',['permisos','emergencias','pesv','visitantes']],['Gestión',['plantrabajo','tareas','acpm','cambios','auditoria','planeacion','estandares','indicadores','informes']],['Participación',['comites','elecciones','sociodemo','comunicados']],['Documentos y normas',['documentos','matrizlegal','normas']],['Empresa',['empresa','bitacora']],['Market',['market']]];
 
 /* =================== contraseñas =================== */
-const SG_REF = 'Centinela-IA SST · Una aplicación de SkyNet Genesis · contacto@skynetgenesis.com · WhatsApp 304 437 5758';
+const SG_REF = 'Centinela-IA SST · Una aplicación de SkyNet Genesis · soporte@skynetgenesis.com · WhatsApp 304 437 5758';
 function marcaPDF(doc){
   const n = doc.getNumberOfPages(); const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   const k = doc.internal.scaleFactor || 1; const m = 54 / k, l = 34 / k, t = 22 / k; /* funciona con documentos en puntos o en milímetros */
@@ -932,8 +932,8 @@ function dlgCondiciones(){
   abrir(`<div class="dh"><div><h3>Condiciones del servicio</h3><p>Centinela-IA SST · SkyNet Genesis</p></div><button class="x" type="button" data-act="cerrar" aria-label="Cerrar">×</button></div><div class="db small" style="font-size:14px">
   <p><b>Servicio.</b> Software en línea para gestionar el SG-SST de una empresa (un NIT por suscripción). La empresa es responsable de su SG-SST y de la información que registra; los informes los firman sus profesionales.</p>
   <p><b>Prueba y pago.</b> 15 días gratis al crear la cuenta, una sola vez por empresa y por correo. Después, mensualidad anticipada según los trabajadores activos, pagada en línea. Si no se paga, el acceso se cierra el día 5 del mes siguiente (o al terminar la prueba) y se abre apenas se confirme el pago. Sin permanencia; los datos se conservan.</p>
-  <p><b>Datos personales.</b> Tratamos los datos según la Ley 1581 de 2012 solo para prestar el servicio. Los datos de salud de los trabajadores solo los ven el médico y el psicólogo de la empresa; nadie de SkyNet Genesis los consulta. La empresa debe contar con la autorización de sus trabajadores. Puede pedir la corrección o eliminación de sus datos escribiendo a contacto@skynetgenesis.com.</p>
-  <p><b>Contacto.</b> contacto@skynetgenesis.com · WhatsApp 304 437 5758.</p></div><div class="df"><button class="btn pri" type="button" data-act="cerrar">Entendido</button></div>`);
+  <p><b>Datos personales.</b> Tratamos los datos según la Ley 1581 de 2012 solo para prestar el servicio. Los datos de salud de los trabajadores solo los ven el médico y el psicólogo de la empresa; nadie de SkyNet Genesis los consulta. La empresa debe contar con la autorización de sus trabajadores. Puede pedir la corrección o eliminación de sus datos escribiendo a soporte@skynetgenesis.com.</p>
+  <p><b>Contacto.</b> soporte@skynetgenesis.com · WhatsApp 304 437 5758.</p></div><div class="df"><button class="btn pri" type="button" data-act="cerrar">Entendido</button></div>`);
 }
 function bienvenida(hasta){
   abrir(`<div class="dh"><div><h3>¡Su cuenta está lista!</h3><p>Prueba gratis hasta el ${fmt(hasta)}</p></div><button class="x" type="button" data-act="cerrar" aria-label="Cerrar">×</button></div>
@@ -4721,7 +4721,7 @@ async function reciboPDF(e, p){
   const doc = new window.jspdf.jsPDF({ unit:'pt', format:'letter' }); const W = 612, M = 54; let y = M;
   doc.setFillColor(11,79,138); doc.rect(0, 0, W, 8, 'F');
   doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.setTextColor(11,79,138); doc.text('SkyNet Genesis · Centinela-IA SST', M, y + 10);
-  doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(93,107,120); doc.text('contacto@skynetgenesis.com · WhatsApp 304 437 5758 · skynetgenesis.com', M, y + 26);
+  doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(93,107,120); doc.text('soporte@skynetgenesis.com · WhatsApp 304 437 5758 · skynetgenesis.com', M, y + 26);
   y += 60; doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.setTextColor(28,43,57); doc.text('Recibo de pago N.º ' + (p.recibo || '—'), M, y);
   y += 26; const fil = [['Fecha del pago', fmtL(p.fecha)], ['Empresa', e.razon], ['NIT', e.nit + '-' + e.dv], ['Concepto', p.concepto || ('Mensualidad de Centinela-IA SST' + (p.meses > 1 ? ' (' + p.meses + ' meses)' : ''))], ...(p.concepto ? [] : [['Servicio pagado hasta', fmtL(p.hasta)]]), ['Medio de pago', p.medio || 'Registrado por la plataforma'], ['Referencia', p.ref || '—'], ['Valor', money(p.valor)]];
   doc.setFontSize(10.5); fil.forEach(([k, v]) => { doc.setFont('helvetica','bold'); doc.setTextColor(93,107,120); doc.text(k, M, y); doc.setFont('helvetica','normal'); doc.setTextColor(28,43,57); doc.text(doc.splitTextToSize(String(v), W - M * 2 - 170), M + 170, y); y += 22; });
@@ -4786,7 +4786,7 @@ function vPortal(){
 
 
 /* =================== soporte médico en línea (IPS aliada) =================== */
-const IPS0 = { nombre:'IPS aliada de SkyNet Genesis', ciudad:'', direccion:'', telefono:'', whatsapp:'304 437 5758', correo:'contacto@skynetgenesis.com', web:'www.skynetgenesis.com', horario:'Según disponibilidad de la IPS aliada' };
+const IPS0 = { nombre:'IPS aliada de SkyNet Genesis', ciudad:'', direccion:'', telefono:'', whatsapp:'304 437 5758', correo:'soporte@skynetgenesis.com', web:'www.skynetgenesis.com', horario:'Según disponibilidad de la IPS aliada' };
 const waLink = (n, msg) => 'https://wa.me/57' + String(n || '').replace(/\D/g,'').slice(-10) + (msg ? '?text=' + encodeURIComponent(msg) : '');
 const CHAT_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm3 6v2h2v-2H7zm4 0v2h2v-2h-2zm4 0v2h2v-2h-2z"/></svg>';
 function waTexto(asunto, lineas, firma){ return [firma || '*Mensaje para ' + ipsCfg().nombre + '* (enviado desde el software Centinela-IA SST de la empresa)', 'Asunto: ' + asunto, '', ...lineas.filter(Boolean), '', 'Por favor responda a este número.'].join('\n'); }
