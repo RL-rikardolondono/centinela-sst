@@ -27,7 +27,7 @@ services:
       - key: CORREO_DUENO
         value: contacto@skynetgenesis.com
       - key: URL_API
-        value: https://centinela-sst-api.onrender.com
+        value: https://centinela.apps.skynetgenesis.com
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: IA_MODELO
