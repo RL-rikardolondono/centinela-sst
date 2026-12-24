@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Centinela-IA SST: sistema de gestión de seguridad y salud en el trabajo para empresas en Colombia. Una aplicación de SkyNet Genesis.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 200 200%27%3E%3Crect x=%274%27 y=%274%27 width=%27192%27 height=%27192%27 rx=%2746%27 fill=%27%230B4F8A%27/%3E%3Ccircle cx=%27100%27 cy=%27100%27 r=%2730%27 fill=%27%2314A38B%27/%3E%3C/svg%3E">
@@ -713,7 +714,7 @@ function alertas(){
       out.push({ vence:habiles(e.fecha, 20), texto:'Comunicar por escrito al trabajador las recomendaciones del médico (20 días hábiles)', quien:'Administrador SG-SST', sobre:nombreT(tById(e.trabajador)), ir:'evaluaciones', tipo:'notif' });
     });
     lista('accidentes').filter(a => a.tipo !== 'Incidente').forEach(a => {
-      if (!a.reporteARL) out.push({ vence:habiles(a.fecha, 2), texto:'Reportar el accidente a la ARL y EPS (FURAT)', quien:'Administrador SG-SST', sobre:nombreT(tById(a.trabajador)), ir:'accidentes', tipo:'at' });
+      if (!a.reporteARL) out.push({ vence:habiles(a.fecha || HOY, 2), texto:'Reportar el accidente a la ARL y EPS (FURAT)', quien:'Administrador SG-SST', sobre:nombreT(tById(a.trabajador)), ir:'accidentes', tipo:'at' });
     });
     lista('accidentes').forEach(a => {
       if (!a.investigacion) out.push({ vence:addD(a.fecha, 15), texto:'Investigar el ' + a.tipo.toLowerCase() + ' con el COPASST (15 días)', quien:'Equipo investigador', sobre:nombreT(tById(a.trabajador)), ir:'accidentes', tipo:'at' });
@@ -1191,7 +1192,7 @@ async function importar(form){
   if (!filas.length) return errForm(form, 'El archivo no tiene filas.');
   const porDoc = {}; trabs().forEach(t => porDoc[String(t.documento)] = t);
   const cargosN = {}; cargos().forEach(c => cargosN[c.nombre.toLowerCase()] = c.id);
-  let nuevos = 0, act = 0, err = 0; const btn = form.querySelector('[type=submit]'); btn.disabled = true;
+  let nuevos = 0, act = 0, err = 0, errSrv = 0, ultErr = null; const btn = form.querySelector('[type=submit]'); btn.disabled = true;
   for (const fila of filas){
     const r = {}; Object.keys(fila).forEach(k => { const col = COLS_IMP.find(c => c[0] === normCol(k)); if (col) r[col[1]] = String(fila[k]).trim(); });
     ['nacimiento','ingreso'].forEach(k => { const orig = Object.keys(fila).find(x => normCol(x) === (k === 'ingreso' ? 'fecha_ingreso' : 'fecha_nacimiento')); if (orig) r[k] = fechaCelda(fila[orig]); });
@@ -1207,11 +1208,11 @@ async function importar(form){
     const doc = { tipoDoc:'CC', estado:'activo', ...(prev ? clone(prev) : { codigo:codigoPortal(), creado:marca() }), ...Object.fromEntries(Object.entries(r).filter(([, v]) => v !== '')) };
     delete doc.id; if (!doc.apellidos) doc.apellidos = '';
     const id = prev ? prev.id : genId('t');
-    try { await Data.set('e/' + C.cid + '/trabajadores/' + id, doc); prev ? act++ : nuevos++; porDoc[r.documento] = { ...doc, id }; } catch(e){ err++; }
+    try { await Data.set('e/' + C.cid + '/trabajadores/' + id, doc); prev ? act++ : nuevos++; porDoc[r.documento] = { ...doc, id }; } catch(e){ errSrv++; ultErr = e; } // (24 dic 2026, ECC) un rechazo del servidor no se confunde con una fila incompleta
   }
   await bitacora('Importó trabajadores', `${nuevos} nuevos, ${act} actualizados desde ${f.name}`);
   await sincronizarConteo();
-  cerrar(); toast(`${nuevos} trabajadores nuevos y ${act} actualizados${err ? ` · ${err} filas sin documento o nombre` : ''}`);
+  cerrar(); toast(`${nuevos} trabajadores nuevos y ${act} actualizados${err ? ` · ${err} filas sin documento o nombre` : ''}${errSrv ? ` · ${errSrv} NO se guardaron (${(ultErr && ultErr.message) || 'error del servidor'})` : ''}`);
 }
 async function plantilla(){
   if (typeof XLSX === 'undefined') return toast('No cargó el generador de Excel.');
@@ -1352,7 +1353,7 @@ async function guardarTamizaje(cid, tid, k, resp, aplicadoPor){
     const resp2 = i.prog === 'psico' ? 'Psicólogo SST' : 'Médico SST';
     await Data.set(`e/${cid}/tareas/${genId('a')}`, { texto:'Revisar resultado de tamizaje y programar valoración', trabajador:tid, responsable:resp2, vence:addD(HOY, r.nivel === 'alto' ? 3 : 10), estado:'pendiente', origen:'Tamizaje', creado:marca() });
   }
-  await bitacora('Registró tamizaje', `${i.nombre} de ${nombreT(t)}`);
+  await bitacora('Registró tamizaje', i.nombre); // (24 dic 2026, ECC) sin el nombre del trabajador: la bitácora la ven roles no clínicos
   return r;
 }
 
@@ -3320,7 +3321,7 @@ VIEWS.documentos = () => {
   <div class="grid g4" style="margin-bottom:14px"><div class="box stat good"><b>${ds.filter(d => d.estado === 'aprobado').length}</b><span>Aprobados</span></div><div class="box stat ${ds.some(d => d.estado === 'pendiente' || d.estado === 'borrador') ? 'warn' : ''}"><b>${ds.filter(d => d.estado === 'pendiente' || d.estado === 'borrador').length}</b><span>Por elaborar o en borrador</span></div><div class="box stat ${rev ? 'alert' : ''}"><b>${rev}</b><span>Con revisión vencida</span></div></div>
   <div class="toolbar"><input type="search" id="q-doc" data-q="doc" placeholder="Buscar por código o nombre" value="${esc(UI.q.doc || '')}" aria-label="Buscar documentos"></div>
   <div class="tw"><table class="t"><thead><tr><th>Código</th><th>Documento</th><th class="r">Versión</th><th>Aprobado</th><th>Próxima revisión</th><th>Estado</th><th></th></tr></thead><tbody>
-  ${vis.map(d => `<tr class="${d.estado === 'obsoleto' ? 'off' : ''}"><td class="mono">${esc(d.codigo)}</td><td class="nm">${esc(d.nombre)}<span class="sub">${esc(d.tipo)}${d.enlace ? ` · <a href="${esc(d.enlace)}" target="_blank" rel="noopener">abrir archivo</a>` : ''}${d.contenido ? ' · con texto en Centinela-IA' : ''}</span></td><td class="r num">${esc(d.version || '—')}</td><td class="small">${fmt(d.aprobado)}${d.aprobo ? '<br>' + esc(d.aprobo) : ''}</td><td>${d.estado === 'aprobado' ? venceP(d.revision) : '—'}</td><td>${pill(DOC_EST[d.estado || 'pendiente'][0], DOC_EST[d.estado || 'pendiente'][1])}</td>
+  ${vis.map(d => `<tr class="${d.estado === 'obsoleto' ? 'off' : ''}"><td class="mono">${esc(d.codigo)}</td><td class="nm">${esc(d.nombre)}<span class="sub">${esc(d.tipo)}${/^https:\/\//i.test(d.enlace || '') ? ` · <a href="${esc(d.enlace)}" target="_blank" rel="noopener">abrir archivo</a>` : ''}${d.contenido ? ' · con texto en Centinela-IA' : ''}</span></td><td class="r num">${esc(d.version || '—')}</td><td class="small">${fmt(d.aprobado)}${d.aprobo ? '<br>' + esc(d.aprobo) : ''}</td><td>${d.estado === 'aprobado' ? venceP(d.revision) : '—'}</td><td>${pill(DOC_EST[d.estado || 'pendiente'][0], DOC_EST[d.estado || 'pendiente'][1])}</td>
   <td style="white-space:nowrap">${d.contenido ? `<button class="btn gh sm" type="button" data-act="docPdf" data-id="${d.id}">PDF</button> ` : ''}${ed ? `<button class="btn sm" type="button" data-act="doc" data-id="${d.id}">Abrir</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="7" class="empty">${ds.length ? 'Sin resultados.' : 'Aún no hay documentos. Pulse "Cargar listado sugerido" para empezar con los que suele pedir una auditoría.'}</td></tr>`}
   </tbody></table></div>
   <details class="norma"><summary>Base legal y notas de esta pantalla <small>· pulse para verlas</small></summary><p><b>Normas:</b> Decreto 1072 de 2015, art. 2.2.4.6.12 (documentación del SG-SST) y art. 2.2.4.6.13 (conservación por 20 años de ciertos registros) · Resolución 0312 de 2019, estándar 2.8.1 y siguientes · Código Sustantivo del Trabajo, art. 349 (reglamento de higiene y seguridad).</p></details>`;
@@ -4674,7 +4675,8 @@ function esperarPagoBold(){
   toast('Estamos confirmando su pago con Bold. Puede tardar unos minutos.');
   const antes = () => marcaPago(emp()); let n = 0;
   const t = setInterval(async () => { n++; if (!ini) ini = antes();
-    if (orden && n % 3 === 1) await fetch(API.url + '/api/bold/volver?ref=' + encodeURIComponent(orden)).catch(() => null);
+    if (orden && n % 3 === 1){ const rv = await fetch(API.url + '/api/bold/volver?ref=' + encodeURIComponent(orden)).then(r => r.json()).catch(() => null);
+      if (rv && rv.estado === 'revisar'){ clearInterval(t); toast('Recibimos su pago y lo estamos revisando. Le escribimos hoy mismo; si lo prefiere, escríbanos por WhatsApp 304 437 5758.'); return; } } // (24 dic 2026, ECC) un pago que queda en revisión no se calla
     try { await API.sync(); } catch(e){}
     const ahora = antes(); if (ini && ahora && ahora !== ini){ clearInterval(t); toast(ahora.split('|')[1] !== ini.split('|')[1] ? 'Pago confirmado. Sus documentos comprados ya están disponibles en el Market.' : 'Pago confirmado. Su servicio queda al día hasta el ' + fmt(pagadoHasta(emp())) + '.'); pedirRender(); }
     else if (n >= 24){ clearInterval(t); toast('Bold aún no nos confirma el pago. Si ya pagó, en unos minutos quedará al día; si no, escríbanos por WhatsApp 304 437 5758.'); } }, 10000);
