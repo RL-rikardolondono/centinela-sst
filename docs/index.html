@@ -671,7 +671,7 @@ function estadoSuscripcion(e){
   if (e.interna) return { k:'interna', t:'Interna · sin cobro', cls:'p-ok', bloquea:false };
   if (enPrueba(e)){ const n = diasA(e.prueba.hasta);
     if (n < 0) return { k:'cerrada', prueba:true, t:'Cerrada: terminó la prueba', cls:'p-bad', bloquea:true, hasta:e.prueba.hasta };
-    return { k:'prueba', t:'En prueba: ' + n + (n === 1 ? ' día' : ' días'), cls:'p-info', dias:n, hasta:e.prueba.hasta }; }
+    return { k:'prueba', t:n === 0 ? 'En prueba: hoy es el último día' : 'En prueba: ' + (n + 1) + ' días, contando hoy', cls:'p-info', dias:n, hasta:e.prueba.hasta }; } // (24 dic 2026) la prueba es de 15 días contando el día de registro
   const ph = pagadoHasta(e);
   if (ph >= HOY) return { k:'activa', t:'Activa · pagado hasta ' + fmt(ph), cls:'p-ok', hasta:ph };
   const cierre = addD(ph, 5); // el día 5 del mes siguiente se cierra (sin cuenta regresiva)
@@ -685,7 +685,7 @@ function pagadoHasta(e){ return e.vence || finMesPago(String(e.creado?.en || e.c
 function avisoPagoHTML(e){
   const st = estadoSuscripcion(e); if (!['admin','super'].includes(rol())) return ''; // el detalle del cobro solo lo ve el administrador
   if (st.k === 'pendiente') return `<div class="avisopago" role="status"><b>Mensualidad pendiente.</b> Pague antes del ${fmt(st.cierre)} para que ${esc(e.razon)} no pierda el acceso. <button class="btn sm" type="button" data-act="verPago">Pagar en línea</button> <a class="btn sm wa" href="${waLink(SOPORTE_WA)}" target="_blank" rel="noopener">WhatsApp 304 437 5758</a></div>`;
-  if (st.k === 'prueba' && st.dias <= 5) return `<div class="avisopago prueba" role="status"><b>${st.dias === 0 ? 'Hoy termina su prueba gratis.' : 'Le ' + (st.dias === 1 ? 'queda 1 día' : 'quedan ' + st.dias + ' días') + ' de prueba gratis.'}</b> Para seguir sin interrupciones, pague la mensualidad en línea. <button class="btn sm" type="button" data-act="verPago">Pagar ahora</button></div>`;
+  if (st.k === 'prueba' && st.dias <= 5) return `<div class="avisopago prueba" role="status"><b>${st.dias === 0 ? 'Hoy termina su prueba gratis.' : 'Le quedan ' + (st.dias + 1) + ' días de prueba gratis, contando hoy.'}</b> Para seguir sin interrupciones, pague la mensualidad en línea. <button class="btn sm" type="button" data-act="verPago">Pagar ahora</button></div>`;
   return '';
 }
 
@@ -725,6 +725,8 @@ function alertas(){
   if (typeof alertasF3 === 'function') alertasF3(out, R);
   if (typeof alertasF4 === 'function') alertasF4(out, R);
   if (typeof alertasF6 === 'function') alertasF6(out, R);
+  /* (24 dic 2026) una empresa nueva no arranca con obligaciones «vencidas hace 300 días»: lo que venció antes de empezar a usar Centinela tiene 30 días para ponerse al día */
+  { const ini = inicioEmp(), gracia = addD(ini, 30); out.forEach(a => { if (a.vence && a.vence < ini && !['tarea','at'].includes(a.tipo)){ a.vence = gracia; a.puestaAlDia = true; } }); }
   { const mm = MENU[yo()?.rol]; if (mm) return out.filter(a => !a.ir || mm.includes(a.ir)).sort((a,b) => a.vence.localeCompare(b.vence)); } /* cada perfil solo ve avisos que lo llevan a una pantalla que puede abrir */
   return out.sort((a,b) => a.vence.localeCompare(b.vence));
 }
@@ -4214,8 +4216,9 @@ function portalExtrasF4(t){
     <div class="box"><h3>Encuesta sociodemográfica</h3><p class="small" style="margin:4px 0 8px">${so && so.fecha && addM(so.fecha, 12) >= HOY ? 'La respondió el ' + fmt(so.fecha) + '. Puede actualizarla.' : 'Pendiente. Toma 3 minutos.'}</p><button class="btn ${so && so.fecha && addM(so.fecha, 12) >= HOY ? '' : 'pri'}" type="button" data-act="portalSocio">${so ? 'Actualizar' : 'Responder'}</button></div>
     <div class="box"><h3>¿Cambió algo en su trabajo?</h3><p class="small" style="margin:4px 0 8px">Reporte equipos, tareas, turnos o productos nuevos que puedan afectar su seguridad.</p><button class="btn" type="button" data-act="portalCambio">Reportar un cambio</button></div>
   </div>
-  <h3 style="margin:22px 0 8px">Simulacros por casos</h3><div class="grid g3">${casosAsig(G.empresas[SES.trab.cid]).map(c => { const r = res.filter(x => x.caso === c.id).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
-    return `<div class="box" style="display:flex;flex-direction:column;gap:6px"><span class="small">${esc(GRUPOS_PR[c.g])}</span><b>${esc(c.t)}</b><span class="small">${r ? 'Resuelto el ' + fmt(r.fecha) + ' (' + (Number(r.puntaje) || 0) + ' %)' : 'Pendiente'}</span><div><button class="btn sm ${r ? '' : 'pri'}" type="button" data-act="portalCaso" data-v="${c.id}">${r ? 'Repetir' : 'Resolver'}</button></div></div>`; }).join('')}</div>
+  ${(() => { const ultimo = c => res.filter(x => x.caso === c.id).sort((a, b) => b.fecha.localeCompare(a.fecha))[0]; const todos = casosAsig(G.empresas[SES.trab.cid]).slice().sort((a, b) => (ultimo(a) ? 1 : 0) - (ultimo(b) ? 1 : 0)); const pend = todos.filter(c => !ultimo(c)).length; const vis = UI.verCasos ? todos : todos.slice(0, 3); /* (24 dic 2026) en el celular el portal era muy largo: primero los pendientes y solo 3 a la vista */
+  return todos.length ? `<h3 style="margin:22px 0 8px">Simulacros por casos <span class="small" style="font-weight:400">· ${pend ? pend + ' pendientes de ' + todos.length : 'todos resueltos'}</span></h3><div class="grid g3">${vis.map(c => { const r = ultimo(c);
+    return `<div class="box" style="display:flex;flex-direction:column;gap:6px"><span class="small">${esc(GRUPOS_PR[c.g])}</span><b>${esc(c.t)}</b><span class="small">${r ? 'Resuelto el ' + fmt(r.fecha) + ' (' + (Number(r.puntaje) || 0) + ' %)' : 'Pendiente'}</span><div><button class="btn sm ${r ? '' : 'pri'}" type="button" data-act="portalCaso" data-v="${c.id}">${r ? 'Repetir' : 'Resolver'}</button></div></div>`; }).join('')}</div>${todos.length > 3 ? `<p style="margin:10px 0 0"><button class="btn sm" type="button" data-act="portalVerCasos">${UI.verCasos ? 'Ver menos' : 'Ver los ' + todos.length + ' simulacros'}</button></p>` : ''}` : ''; })()}
   ${lec.length ? `<div class="box" style="margin-top:16px"><h3>Lecciones aprendidas</h3>${lec.slice(0, 3).map(l => `<p style="margin:8px 0 0"><b>${esc(l.titulo)}:</b> ${esc(l.leccion)}</p>`).join('')}<p style="margin:10px 0 0"><button class="btn sm" type="button" data-act="portalLecc">Ver todas</button></p></div>` : ''}
   ${caps.length && DL ? `<div class="box" style="margin-top:16px"><h3>Mis certificados de asistencia</h3>${caps.slice(0, 10).map(c => `<p style="margin:6px 0 0;display:flex;justify-content:space-between;gap:8px;align-items:center"><span>${esc(c.tema)} · ${fmt(c.fecha)}</span><button class="btn gh sm" type="button" data-act="certAsis" data-id="${c.id}">Certificado</button></p>`).join('')}</div>` : ''}`;
 }
@@ -4558,6 +4561,7 @@ const ACTS_F4 = {
   portalVotar: b => { UI.portal = { votar:b.dataset.v }; render(); irArriba(); },
   portalCaso: b => { UI.portal = { caso:b.dataset.v }; render(); irArriba(); },
   portalLecc: () => { UI.portal = { lecc:true }; render(); irArriba(); },
+  portalVerCasos: () => { UI.verCasos = !UI.verCasos; render(); },
   asesorEntrar: b => cambiarEmpresaAsesor(b.dataset.id),
   asesorMias: async () => { const u = yo(); if (API.url){ await API.call('POST', '/api/asesor/empresa', { empresa:'' }); await API.sync(); } else await Data.set('usuarios/' + SES.uid, { ...clone(u), empresa:null }); entrarEmpresa(null); render(); },
   asesorQuitar: b => { const u = G.usuarios[b.dataset.id];
@@ -4660,7 +4664,7 @@ async function pagarBold(btn){
     if (!r.ok || !d.ok) throw new Error(d.error || 'firma');
     if (!window.BoldCheckout) await new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'https://checkout.bold.co/library/boldPaymentButton.js'; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
     try { sessionStorage.setItem('centinela-bold-antes', marcaPago(e) + '~' + d.orderId); } catch(x){}
-    new window.BoldCheckout({ orderId:d.orderId, currency:d.currency, amount:String(d.amount), apiKey:d.apiKey, integritySignature:d.signature, description:d.description, redirectionUrl:d.redirectionUrl }).open();
+    new window.BoldCheckout({ orderId:d.orderId, currency:d.currency, amount:String(d.amount), apiKey:d.apiKey, integritySignature:d.signature, description:String(d.description || '').replace(/Centinela SST/g, 'Centinela-IA SST'), redirectionUrl:d.redirectionUrl }).open();
   } catch(x){ toast('No se pudo abrir el pago con Bold. Intente de nuevo o escríbanos por WhatsApp 304 437 5758.'); }
   finally { if (btn){ btn.disabled = false; btn.textContent = btn.dataset.t; } }
 }
@@ -4710,7 +4714,7 @@ async function pagoPruebaBold(btn){
     const q = new URLSearchParams({ plan:'centinela:prueba', empresa:'plataforma', meses:'1', volver:location.origin + '/' });
     const r = await fetch('https://skynetgenesis.com/bold-firma.php?' + q.toString(), { cache:'no-store' }); const d = await r.json(); if (!r.ok || !d.ok) throw new Error('firma');
     if (!window.BoldCheckout) await new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'https://checkout.bold.co/library/boldPaymentButton.js'; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
-    new window.BoldCheckout({ orderId:d.orderId, currency:d.currency, amount:String(d.amount), apiKey:d.apiKey, integritySignature:d.signature, description:d.description, redirectionUrl:d.redirectionUrl }).open();
+    new window.BoldCheckout({ orderId:d.orderId, currency:d.currency, amount:String(d.amount), apiKey:d.apiKey, integritySignature:d.signature, description:String(d.description || '').replace(/Centinela SST/g, 'Centinela-IA SST'), redirectionUrl:d.redirectionUrl }).open();
   } catch(x){ toast('El plan de prueba de Centinela aún no está en la central de pagos.'); } finally { btn.disabled = false; }
 }
 function nuevoRecibo(){
@@ -5371,7 +5375,7 @@ async function pagarMarket(btn){
     const r = await fetch('https://skynetgenesis.com/bold-firma.php?' + q.toString(), { cache:'no-store' }); const d = await r.json(); if (!r.ok || !d.ok) throw new Error(d.error || 'firma');
     if (!window.BoldCheckout) await new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'https://checkout.bold.co/library/boldPaymentButton.js'; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
     try { sessionStorage.setItem('centinela-bold-antes', marcaPago(e) + '~' + d.orderId); } catch(x){}
-    new window.BoldCheckout({ orderId:d.orderId, currency:d.currency, amount:String(d.amount), apiKey:d.apiKey, integritySignature:d.signature, description:d.description, redirectionUrl:d.redirectionUrl }).open();
+    new window.BoldCheckout({ orderId:d.orderId, currency:d.currency, amount:String(d.amount), apiKey:d.apiKey, integritySignature:d.signature, description:String(d.description || '').replace(/Centinela SST/g, 'Centinela-IA SST'), redirectionUrl:d.redirectionUrl }).open();
   } catch(x){ toast('No se pudo abrir el pago con Bold. Intente de nuevo o escríbanos por WhatsApp 304 437 5758.'); }
   finally { btn.disabled = false; btn.textContent = t0; }
 }
