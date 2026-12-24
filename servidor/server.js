@@ -620,7 +620,7 @@ async function correoDiario(){
   for (const e of coleccion('empresas')){ try { // (24 dic 2026, ECC) un dato dañado de una empresa no frena el correo de las demás
     if (enPrueba(e) && !e.suspendida){ // correo diario de la prueba gratis al administrador, con los días que le quedan
       const n = dias(e.prueba.hasta, hoy); const ads = coleccion('usuarios').filter(x => x.empresa === e.id && x.rol === 'admin' && x.activo !== false && x.correo && x.correoOk);
-      if (n >= 0) for (const a of ads) correoA(a.correo, n === 0 ? 'Centinela-IA SST: hoy termina su prueba gratis' : `Centinela-IA SST: le quedan ${n} días de prueba gratis`, `<p>Hola, ${esc(a.nombre)}.</p><p>${n === 0 ? 'Hoy es el último día' : `Le quedan <b>${n} días</b>`} de la prueba gratis de <b>${esc(e.razon)}</b>. Para seguir usando Centinela-IA SST sin interrupciones, pague la mensualidad en línea desde la app (tarjeta débito o crédito, PSE, Nequi, llave Bre-B).</p><p><a href="${URL_APP}" style="background:#1866B0;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Abrir Centinela-IA SST</a></p>`);
+      if (n >= 0) for (const a of ads) correoA(a.correo, n === 0 ? 'Centinela-IA SST: hoy termina su prueba gratis' : `Centinela-IA SST: le quedan ${n + 1} días de prueba gratis`, `<p>Hola, ${esc(a.nombre)}.</p><p>${n === 0 ? 'Hoy es el último día' : `Le quedan <b>${n + 1} días</b> (contando hoy)`} de la prueba gratis de <b>${esc(e.razon)}</b>. Para seguir usando Centinela-IA SST sin interrupciones, pague la mensualidad en línea desde la app (tarjeta débito o crédito, PSE, Nequi, llave Bre-B).</p><p><a href="${URL_APP}" style="background:#1866B0;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Abrir Centinela-IA SST</a></p>`);
     }
     if (cerrada(e)){ res.push({ empresa:e.razon, pendientes:0, enviado:false, cerrada:true }); continue; }
     /* (31 oct 2026) aviso a cada responsable: sus tareas vencidas o que vencen en 3 días */
@@ -650,6 +650,7 @@ const server = http.createServer(async (req, res) => {
   cors(req, res); if (req.method === 'OPTIONS'){ res.writeHead(204); return res.end(); }
   const u = new URL(req.url, 'http://x'); const p = u.pathname;
   try {
+    if (p === '/health'){ res.setHeader('Access-Control-Allow-Origin', '*'); return enviar(res, 200, { ok:true }); } // (24 dic 2026) pantalla de espera skynetgenesis.com/abrir.html
     if (p === '/' || p === '/api/ping') return enviar(res, 200, { ok:true, app:'Centinela-IA SST', hora:new Date().toISOString() });
     if (p === '/api/estado') return enviar(res, 200, { hayUsuarios:coleccion('usuarios').length > 0, epoch:EPOCH, smmlv:SMMLV, cupoMB:CUPO_MB });
     if (p === '/api/setup' && req.method === 'POST'){
