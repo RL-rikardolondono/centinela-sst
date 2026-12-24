@@ -47,7 +47,7 @@ async function iniciarBD(){
   if (DB_URL){
     const { Pool } = require('pg');
     process.on('unhandledRejection', e => console.error('Promesa sin manejar:', e && e.message));
-    pool = new Pool({ connectionString:DB_URL, ssl: /localhost|127\.0\.0\.1/.test(DB_URL) ? false : { rejectUnauthorized:false }, max:3, idleTimeoutMillis:10000 });
+    pool = new Pool({ connectionString:DB_URL, ssl: /localhost|127\.0\.0\.1/.test(DB_URL) ? false : { rejectUnauthorized:false }, max:3, idleTimeoutMillis:10000, connectionTimeoutMillis:20000, query_timeout:60000 }); // (24 dic 2026, ECC) una consulta colgada no frena los pagos ni los registros
     pool.on('error', e => console.error('Conexión de la base cerrada (Neon dormido):', e.message)); // sin esto Node se cae cuando Neon duerme
     await pool.query(`create table if not exists docs (ruta text primary key, coleccion text not null, empresa text, datos jsonb not null, actualizado timestamptz not null default now())`);
     await pool.query(`create index if not exists docs_empresa on docs(empresa)`);
@@ -198,6 +198,7 @@ function puedeLeer(s, ruta, d){
   const c = col.split('/')[2];
   if (CLIN.has(c)){ if (s.rol === 'medico') return true; if (s.rol !== 'psicologo') return false; // (18 nov 2026) el psicólogo solo ve lo psicosocial
     if (c === 'bateriaInd') return true; if (c === 'casos') return !!d && d.programa === 'psico'; if (c === 'tamizajes') return !!d && d.instrumento === 'estres'; return false; }
+  if (c === 'tareas' && d && d.origen === 'Tamizaje' && !['medico','psicologo'].includes(s.rol)) return false; // (24 dic 2026, ECC) la tarea que deja un tamizaje revela el resultado: solo la ven el médico y el psicólogo
   if (s.rol === 'jefe'){
     if (JEFE_NO.has(c)) return false;
     if (!s.area) return false; // un jefe sin área no ve datos de personas ni tareas
@@ -253,6 +254,10 @@ function revisarEscritura(s, ruta, d, borrar){
     if (cor && coleccion('usuarios').some(u => u.id !== id && (String(u.correo || '').toLowerCase() === cor || u.usuario === cor))) throw { status:409, code:'correo_existe', message:'Ese correo ya lo usa otra cuenta.' };
     if (String(d.usuario || '').includes('@') && d.usuario !== cor && !(prev && prev.usuario === d.usuario)) throw { status:400, code:'invalid_argument', message:'Si el usuario es un correo, debe ser el mismo correo del usuario.' };
     const base = { ...d }; delete base.claveOk; if (!base.hash && prev?.hash){ base.sal = prev.sal; base.hash = prev.hash; }
+    /* (24 dic 2026, Revisión ECC) la contraseña propia se cambia solo con /api/clave (pide la actual) o con el enlace del correo; el correo confirmado solo lo pone /api/confirmar */
+    const mismaClave = () => { base.sal = prev?.sal; base.hash = prev?.hash; };
+    if (prev && (id === s.uid || (R !== 'super' && ['medico','psicologo'].includes(prev.rol)))) mismaClave(); // a una cuenta clínica nadie le pone la clave: usa «Olvidé mi contraseña»
+    base.correoOk = prev && prev.correoOk && String(prev.correo || '').toLowerCase() === cor ? true : undefined;
     if (R !== 'super'){ base.ultimo = prev?.ultimo; base.bloqueo = prev?.bloqueo; }
     if (prev?.rol === 'asesor' || d.rol === 'asesor'){ // las empresas de un asesor solo cambian por invitación del administrador de cada empresa
       if (R === 'super' && !s.asesor) return prev ? { ...base, empresas:prev.empresas || [], empresa:prev.empresa || null } : { ...base, empresas:[], empresa:null };
@@ -307,6 +312,7 @@ function revisarEscritura(s, ruta, d, borrar){
     const hasta = String(d.revisadoHasta || prev.revisadoHasta || ''); const porRevisar = Object.values(docs).some(x => x && x.subido && String(x.subido.en || '') > hasta);
     return { ...d, docs, enlaceV:prev.enlaceV, revisadoHasta:hasta, porRevisar };
   }
+  if (c === 'accidentes' && !borrar && !/^\d{4}-\d{2}-\d{2}/.test(String((d && d.fecha) || (prev && prev.fecha) || ''))) throw { status:400, code:'invalid_argument', message:'Escriba la fecha del evento.' }; // (24 dic 2026, ECC)
   if (['accidentes','tareas','reportes'].includes(c)){ // (21 oct 2026) registros del SG-SST se conservan: no se borran; se anulan con motivo
     if (borrar) throw { status:403, code:'forbidden', message:'Este registro no se elimina: anúlelo con un motivo para que quede la evidencia.' };
     if (prev?.anulado) throw { status:403, code:'forbidden', message:'El registro está anulado y ya no se modifica.' };
@@ -328,8 +334,13 @@ function revisarEscritura(s, ruta, d, borrar){
       editado:d.editado };
   }
   if (CLIN.has(c) && !esClin(R) && R !== 'super') no(); // el súper solo escribe (empresa de ejemplo), nunca lee lo clínico
+  if (CLIN.has(c) && R === 'psicologo' && ((prev && !puedeLeer(s, ruta, prev)) || (!borrar && !puedeLeer(s, ruta, d)))) no(); // (24 dic 2026, ECC) el psicólogo solo escribe lo que puede leer
+  if (CLIN.has(c) && borrar && R !== 'super') throw { status:403, code:'forbidden', message:'La historia clínica y los registros clínicos se conservan: no se eliminan.' };
   if (c === 'quejas' && !['admin','psicologo','super'].includes(R)) no();
   if (c === 'sustancias' && d && d.fdsEnlace && !/^https:\/\//i.test(String(d.fdsEnlace))) d = { ...d, fdsEnlace:'' };
+  if (c === 'comunicados' && prev && prev.anonima && !borrar){ // (24 dic 2026, ECC) una encuesta anónima no deja de serlo, y una vez cerrada no se reabre (evita identificar a quien responde)
+    d = { ...d, anonima:true }; if (prev.hasta && prev.hasta < HOY()) d = { ...d, hasta:prev.hasta, preguntas:prev.preguntas }; }
+  if (c === 'documentos' && d && d.enlace && !/^https:\/\//i.test(String(d.enlace))) d = { ...d, enlace:'' }; // (24 dic 2026, ECC) solo enlaces https
   if (['votos','urna','sociodemo','practicaRes','postulaciones'].includes(c) && !(c === 'postulaciones' && prev && !borrar && R === 'admin')) no(); // los escriben el trabajador o el servidor (voto secreto); el administrador solo acepta o rechaza postulaciones
   if (c === 'postulaciones') return { ...prev, estado:['aceptada','rechazada'].includes(d.estado) ? d.estado : prev.estado };
   if (c === 'elecciones' && !borrar){ // el estado "cerrada" y los resultados solo los pone el escrutinio del servidor
@@ -373,7 +384,12 @@ async function guardar(s, ruta, d){
     if (ab){ const { id, ...k } = ab; return poner('e/' + cid + '/casos/' + id, { ...k, nivel:k.nivel === 'alto' ? 'alto' : d2.nivel, notas:[...(k.notas || []), ...(d2.notas || [])] }); }
     return poner(ruta, d2);
   }
-  await poner(ruta, r);
+  const prevG = doc(ruta); await poner(ruta, r);
+  /* (24 dic 2026, ECC) a un usuario creado por el administrador (o con correo nuevo) le llega el enlace para confirmar su correo y recibir los avisos */
+  if (partes(ruta)[0] === 'usuarios' && r && r.correo && !r.correoOk && r.rol !== 'super' && (!prevG || String(prevG.correo || '').toLowerCase() !== String(r.correo).toLowerCase()) && !frenar('vc:' + s.uid, 60, 1440)){
+    fallo('vc:' + s.uid); const tv = firmar({ t:'v', uid:partes(ruta)[1] }, 7 * 24 * 3600e3); const em = r.empresa ? doc('empresas/' + r.empresa) : null;
+    correoA(r.correo, 'Centinela-IA SST: confirme su correo', `<p>Hola, ${esc(r.nombre)}.</p><p>Usted tiene una cuenta en Centinela-IA SST${em ? ` de <b>${esc(em.razon)}</b>` : ''} con el usuario <b>${esc(r.usuario)}</b>.</p><p><a href="${URL_API}/api/confirmar?t=${tv}">Confirme aquí su correo</a> para recibir los avisos de sus tareas.</p><p><a href="${URL_APP}" style="background:#1866B0;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Abrir Centinela-IA SST</a></p>`);
+  }
   if (c === 'trabajadores' && s.t === 'u') await contarTrabajadores(empresaDe(ruta));
   if (partes(ruta)[0] === 'pagosAviso' && s.rol !== 'super') correo(CORREO_DUENO, 'Centinela-IA SST: pago por confirmar de ' + r.razon, `<p><b>${esc(r.razon)}</b> avisó un pago de <b>$${Number(r.valor || 0).toLocaleString('es-CO')}</b> (${esc(r.medio)}), referencia <b>${esc(r.referencia)}</b>.</p><p>Revíselo en el panel de la plataforma y pulse <b>Confirmar</b> o <b>Rechazar</b>.</p>`).catch(() => {});
 }
@@ -530,8 +546,11 @@ const PIE = '<p style="font-size:12px;color:#5D6B78">Centinela-IA SST · Una apl
 async function correo(para, asunto, cuerpo){
   if (!BREVO_KEY || !CORREO_REMITENTE || !para) return false;
   const html = `<div style="font-family:Arial,sans-serif;color:#1C2B39;max-width:620px"><div style="background:#0B508B;color:#fff;padding:14px 18px;border-radius:8px 8px 0 0"><b style="font-size:18px">Centinela-IA SST</b></div><div style="border:1px solid #DCE5EE;border-top:0;padding:16px 18px;border-radius:0 0 8px 8px">${cuerpo}${PIE}</div></div>`;
-  const r = await fetch('https://api.brevo.com/v3/smtp/email', { method:'POST', headers:{ 'api-key':BREVO_KEY, 'Content-Type':'application/json', accept:'application/json' }, body:JSON.stringify({ sender:{ name:'Centinela-IA SST', email:CORREO_REMITENTE }, to:[{ email:para }], subject:asunto, htmlContent:html }) });
-  return r.ok;
+  try { // (24 dic 2026, ECC) con límite de tiempo y con registro de fallas: un correo que no sale queda en el log
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', { method:'POST', headers:{ 'api-key':BREVO_KEY, 'Content-Type':'application/json', accept:'application/json' }, body:JSON.stringify({ sender:{ name:'Centinela-IA SST', email:CORREO_REMITENTE }, to:[{ email:para }], subject:asunto, htmlContent:html }), signal:AbortSignal.timeout(15000) });
+    if (!r.ok) console.error('Brevo', r.status, asunto, (await r.text().catch(() => '')).slice(0, 300));
+    return r.ok;
+  } catch(e){ console.error('Brevo error', asunto, e.message); return false; }
 }
 
 /* solo cambia la fecha del último ingreso: no pisa un cambio de contraseña o un bloqueo que llegue al mismo tiempo */
@@ -586,19 +605,19 @@ const empresaCerrada = cid => cerrada(doc('empresas/' + cid));
 function pendientesEmpresa(cid, hoy){
   const L = c => coleccion('e/' + cid + '/' + c).filter(x => !x.anulado); const out = [];
   const add = (f, t) => { if (f && dias(f, hoy) <= 7) out.push([f, t]); };
-  L('tareas').filter(t => t.estado !== 'cumplida').forEach(t => add(t.vence, 'Tarea: ' + t.texto + (t.responsable ? ' (' + t.responsable + ')' : '')));
+  L('tareas').filter(t => t.estado !== 'cumplida' && t.origen !== 'Tamizaje').forEach(t => add(t.vence, 'Tarea: ' + t.texto + (t.responsable ? ' (' + t.responsable + ')' : '')));
   L('acpm').filter(a => a.estado !== 'cerrada').forEach(a => add(a.vence, 'Acción ' + (a.codigo || '') + ': ' + a.accion));
   L('vehiculos').forEach(v => { add(v.soat, 'SOAT del vehículo ' + v.placa); if (!v.rtmNoAplica) add(v.rtm, 'Revisión técnico-mecánica del vehículo ' + v.placa); });
   L('conductores').forEach(c => add(c.vence, 'Licencia de conducción de un conductor'));
   L('contratistas').filter(c => !c.fin || c.fin >= hoy).forEach(c => add(c.docs?.arl?.vence, 'ARL del contratista ' + c.nombre));
   L('documentos').filter(d => d.estado === 'aprobado').forEach(d => add(d.revision, 'Revisión del documento ' + d.codigo));
-  L('accidentes').filter(a => a.tipo !== 'Incidente' && !a.reporteARL).forEach(a => out.push([a.fecha, 'Accidente sin reporte a la ARL (FURAT)']));
+  L('accidentes').filter(a => a.tipo !== 'Incidente' && !a.reporteARL).forEach(a => out.push([String(a.fecha || '') || hoy, 'Accidente sin reporte a la ARL (FURAT)']));
   L('mediciones').forEach(m => add(m.repetir, 'Repetir la medición de ' + String(m.tipo || '').toLowerCase() + ' en ' + (m.area || '')));
-  return out.sort((a, b) => a[0].localeCompare(b[0]));
+  return out.map(([f, t]) => [String(f || ''), t]).sort((a, b) => a[0].localeCompare(b[0]));
 }
 async function correoDiario(){
   await refrescarEmpresas(null); const hoy = HOY(); const res = [];
-  for (const e of coleccion('empresas')){
+  for (const e of coleccion('empresas')){ try { // (24 dic 2026, ECC) un dato dañado de una empresa no frena el correo de las demás
     if (enPrueba(e) && !e.suspendida){ // correo diario de la prueba gratis al administrador, con los días que le quedan
       const n = dias(e.prueba.hasta, hoy); const ads = coleccion('usuarios').filter(x => x.empresa === e.id && x.rol === 'admin' && x.activo !== false && x.correo && x.correoOk);
       if (n >= 0) for (const a of ads) correoA(a.correo, n === 0 ? 'Centinela-IA SST: hoy termina su prueba gratis' : `Centinela-IA SST: le quedan ${n} días de prueba gratis`, `<p>Hola, ${esc(a.nombre)}.</p><p>${n === 0 ? 'Hoy es el último día' : `Le quedan <b>${n} días</b>`} de la prueba gratis de <b>${esc(e.razon)}</b>. Para seguir usando Centinela-IA SST sin interrupciones, pague la mensualidad en línea desde la app (tarjeta débito o crédito, PSE, Nequi, llave Bre-B).</p><p><a href="${URL_APP}" style="background:#1866B0;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Abrir Centinela-IA SST</a></p>`);
@@ -607,21 +626,22 @@ async function correoDiario(){
     /* (31 oct 2026) aviso a cada responsable: sus tareas vencidas o que vencen en 3 días */
     for (const us of coleccion('usuarios').filter(x => x.empresa === e.id && x.activo !== false && x.correo && x.correoOk && x.avisos !== false)){
       const mias = coleccion('e/' + e.id + '/tareas').filter(t => !t.anulado && t.estado !== 'cumplida' && t.responsableU === us.id && t.vence && dias(t.vence, hoy) <= 3);
-      if (!mias.length || frenar('av:' + us.id + ':' + hoy, 1, 1440)) continue; fallo('av:' + us.id + ':' + hoy);
-      correo(us.correo, `Centinela-IA SST: tiene ${mias.length} ${mias.length === 1 ? 'tarea pendiente' : 'tareas pendientes'}`, `<p>Hola, ${esc(us.nombre)}.</p><p>Estas tareas de <b>${esc(e.razon)}</b> están a su cargo:</p><ul>${mias.slice(0, 30).map(t => `<li style="margin:4px 0"><b style="color:${dias(t.vence, hoy) < 0 ? '#B93A27' : '#946A00'}">${t.vence}</b> · ${esc(t.texto)}</li>`).join('')}</ul><p><a href="${URL_APP}" style="background:#0B508B;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Abrir Centinela-IA SST</a></p><p style="font-size:12px;color:#5D6B78">Puede apagar estos avisos en Mi cuenta.</p>`).catch(() => {});
+      if (!mias.length || frenar('av:' + us.id + ':' + hoy, 1, 1440)) continue;
+      const okAv = await correo(us.correo, `Centinela-IA SST: tiene ${mias.length} ${mias.length === 1 ? 'tarea pendiente' : 'tareas pendientes'}`, `<p>Hola, ${esc(us.nombre)}.</p><p>Estas tareas de <b>${esc(e.razon)}</b> están a su cargo:</p><ul>${mias.slice(0, 30).map(t => `<li style="margin:4px 0"><b style="color:${dias(t.vence, hoy) < 0 ? '#B93A27' : '#946A00'}">${t.vence}</b> · ${esc(t.texto)}</li>`).join('')}</ul><p><a href="${URL_APP}" style="background:#0B508B;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Abrir Centinela-IA SST</a></p><p style="font-size:12px;color:#5D6B78">Puede apagar estos avisos en Mi cuenta.</p>`).catch(() => false);
+      if (okAv) fallo('av:' + us.id + ':' + hoy); // solo se marca enviado si salió: si falla, el próximo cron lo intenta otra vez
     }
     if (!e.resumenDiario){ res.push({ empresa:e.razon, enviado:false, opcional:true }); continue; } // el resumen por correo es opcional (los avisos están en la campana de la app)
     const p = pendientesEmpresa(e.id, hoy); if (!p.length || !e.correo) { res.push({ empresa:e.razon, pendientes:p.length, enviado:false }); continue; }
     const venc = p.filter(x => dias(x[0], hoy) < 0).length;
-    const html = `<div style="font-family:Arial,sans-serif;color:#1C2B39;max-width:620px"><div style="background:#0B508B;color:#fff;padding:14px 18px;border-radius:8px 8px 0 0"><b style="font-size:18px">Centinela-IA SST</b><br><span style="font-size:13px">${e.razon}</span></div>
+    const html = `<div style="font-family:Arial,sans-serif;color:#1C2B39;max-width:620px"><div style="background:#0B508B;color:#fff;padding:14px 18px;border-radius:8px 8px 0 0"><b style="font-size:18px">Centinela-IA SST</b><br><span style="font-size:13px">${esc(e.razon)}</span></div>
       <div style="border:1px solid #DCE5EE;border-top:0;padding:16px 18px;border-radius:0 0 8px 8px"><p>Tiene <b>${venc}</b> pendientes vencidos y <b>${p.length - venc}</b> que vencen en los próximos 7 días:</p><ul>${p.slice(0, 40).map(([f, t]) => `<li style="margin:4px 0"><b style="color:${dias(f, hoy) < 0 ? '#B93A27' : '#946A00'}">${f}</b> · ${t.replace(/</g, '&lt;')}</li>`).join('')}</ul>
       <p><a href="${URL_APP}" style="background:#0B508B;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Abrir Centinela-IA SST</a></p><p style="font-size:12px;color:#5D6B78">Centinela-IA SST · Una aplicación de SkyNet Genesis · soporte@skynetgenesis.com · WhatsApp 304 437 5758</p></div></div>`;
     let enviado = false;
     if (BREVO_KEY && CORREO_REMITENTE){
-      try { const r = await fetch('https://api.brevo.com/v3/smtp/email', { method:'POST', headers:{ 'api-key':BREVO_KEY, 'Content-Type':'application/json', accept:'application/json' }, body:JSON.stringify({ sender:{ name:'Centinela-IA SST', email:CORREO_REMITENTE }, to:[{ email:e.correo, name:e.razon }], subject:`Centinela-IA SST: ${venc} vencidos y ${p.length - venc} por vencer`, htmlContent:html }) }); enviado = r.ok; } catch(err){ enviado = false; }
+      try { const r = await fetch('https://api.brevo.com/v3/smtp/email', { method:'POST', headers:{ 'api-key':BREVO_KEY, 'Content-Type':'application/json', accept:'application/json' }, body:JSON.stringify({ sender:{ name:'Centinela-IA SST', email:CORREO_REMITENTE }, to:[{ email:e.correo, name:e.razon }], subject:`Centinela-IA SST: ${venc} vencidos y ${p.length - venc} por vencer`, htmlContent:html }), signal:AbortSignal.timeout(15000) }); enviado = r.ok; if (!r.ok) console.error('Brevo resumen', r.status, e.id); } catch(err){ enviado = false; console.error('Brevo resumen', e.id, err.message); }
     }
     res.push({ empresa:e.razon, pendientes:p.length, enviado });
-  }
+  } catch(err){ console.error('cron empresa', e.id, err); res.push({ empresa:e.razon, error:String(err && err.message || err) }); } }
   return res;
 }
 
@@ -1015,12 +1035,15 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/sync'){
       const since = Number(u.searchParams.get('since') || 0); const mismo = u.searchParams.get('epoch') === EPOCH; const desde = mismo ? since : 0;
       const cambios = [];
-      DOCS.forEach((v, ruta) => { if (v.ts > desde && puedeLeer(s, ruta, v.data)){ let data = partes(ruta)[0] === 'usuarios' ? limpiarUsuario(v.data) : v.data; if (s.t === 'w' && data && data.codigoAsis){ const { codigoAsis, ...r } = data; data = r; } cambios.push({ ruta, data }); } });
+      DOCS.forEach((v, ruta) => { if (v.ts > desde && puedeLeer(s, ruta, v.data)){ let data = partes(ruta)[0] === 'usuarios' ? limpiarUsuario(v.data) : v.data; if (s.t === 'w' && data && data.codigoAsis){ const { codigoAsis, ...r } = data; data = r; } if (s.t === 'u' && ['consulta','jefe'].includes(s.rol) && data && data.codigo && /\/trabajadores$/.test(partes(ruta)[0])){ const { codigo, ...r } = data; data = r; } /* (24 dic 2026, ECC) gerencia y jefes no ven el código del portal del trabajador */ cambios.push({ ruta, data }); } });
       if (mismo) BORRADOS.forEach((ts, ruta) => { if (ts > desde) cambios.push({ ruta, data:null }); });
       return enviar(res, 200, { epoch:EPOCH, ahora:RELOJ, completo:!mismo || !since, cerrada:!!s.cerrada, cambios });
     }
     if (p === '/api/doc' && req.method === 'PUT'){
       const b = await leerCuerpo(req); if (!b.ruta || !b.data || typeof b.data !== 'object') return enviar(res, 400, { code:'invalid_argument' });
+      /* (24 dic 2026, ECC) tope por registro y por minuto: nadie llena la memoria del servidor (los archivos van por /api/archivo) */
+      if (JSON.stringify(b.data).length > (String(b.ruta).startsWith('empresas/') ? 3e6 : 1.5e6)) return enviar(res, 413, { code:'too_large', message:'El registro es demasiado grande. Los archivos se adjuntan aparte.' });
+      const kw = 'wr:' + (s.uid || s.tid); if (frenar(kw, 3000, 10)) return enviar(res, 429, { code:'rate_limited', message:'Demasiados cambios seguidos. Espere unos minutos.' }); fallo(kw);
       await guardar(s, b.ruta, b.data); return enviar(res, 200, { ok:true, ahora:RELOJ });
     }
     if (p === '/api/doc' && req.method === 'DELETE'){
